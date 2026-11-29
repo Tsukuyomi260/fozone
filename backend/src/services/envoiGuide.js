@@ -118,9 +118,36 @@ async function noterEnvoi(licenceId, canal, erreur) {
  *
  * @returns {Promise<{envoye: boolean, raison?: string}>}
  */
+/**
+ * Remet l'expediteur dans la forme attendue par Resend.
+ *
+ * Une variable d'environnement se colle souvent avec les guillemets qui
+ * l'entouraient dans la documentation, ou sans les chevrons. Resend refuse
+ * alors tout l'envoi avec une 422, pour une faute de frappe invisible dans
+ * le tableau de bord.
+ */
+function normaliserExpediteur(valeur) {
+  let v = String(valeur || '').trim();
+  if (!v) return '';
+
+  // Guillemets englobants colles par erreur.
+  if (/^(["']).*\1$/.test(v)) v = v.slice(1, -1).trim();
+
+  // Deja au bon format, ou simple adresse : on n'y touche pas.
+  if (/^[^<>]*<[^<>@\s]+@[^<>@\s]+>$/.test(v)) return v;
+  if (/^[^<>@\s]+@[^<>@\s]+$/.test(v)) return v;
+
+  // « NET ZONE guide@fozone.org » : on remet les chevrons autour de l'adresse.
+  const adresse = v.match(/[^<>@\s]+@[^<>@\s]+/);
+  if (!adresse) return v;
+
+  const nom = v.replace(adresse[0], '').replace(/[<>]/g, '').trim();
+  return nom ? nom + ' <' + adresse[0] + '>' : adresse[0];
+}
+
 async function envoyerLien(licence) {
   const cle = process.env.RESEND_API_KEY;
-  const expediteur = process.env.EBOOK_EMAIL_EXPEDITEUR;
+  const expediteur = normaliserExpediteur(process.env.EBOOK_EMAIL_EXPEDITEUR);
 
   if (!licence.email) {
     await noterEnvoi(licence.id, null, 'aucune adresse email');
