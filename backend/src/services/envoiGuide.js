@@ -42,35 +42,35 @@ function corpsHtml(licence) {
   const appareils = licence.max_appareils || 2;
   const whatsapp = lienWhatsapp();
 
+  const reference = echapper(licence.reference || '');
+
+  // Volontairement nu. Un message transactionnel qui ressemble a une
+  // publicite - carte, fond colore, gros bouton d'appel a l'action - part
+  // dans l'onglet Promotions de Gmail. Ici : pas de cadre, pas de couleur de
+  // fond, pas de bouton, un lien ordinaire. Cela ne garantit rien, le
+  // classement reste a Gmail, mais cela retire les signaux les plus voyants.
   return `<!doctype html>
 <html lang="fr"><head><meta charset="utf-8"></head>
-<body style="margin:0;padding:24px;background:#F5F7F6;font:16px/1.6 -apple-system,'Segoe UI',system-ui,sans-serif;color:#15211D">
-  <div style="max-width:34rem;margin:0 auto;background:#fff;border:1px solid #D3DCD8;border-radius:12px;padding:28px">
-    <p style="margin:0 0 16px;font-size:18px"><b>Bonjour ${prenom},</b></p>
+<body style="margin:0;padding:16px;font-family:-apple-system,'Segoe UI',system-ui,sans-serif;font-size:15px;line-height:1.6;color:#1a1a1a">
+  <p>Bonjour ${prenom},</p>
 
-    <p style="margin:0 0 20px">Merci pour ton achat. Voici ton acc&egrave;s personnel au guide
-      <b>&laquo;&nbsp;Lancer sa Wi-Fi Zone&nbsp;&raquo;</b>.</p>
+  <p>Voici ton acc&egrave;s personnel au guide &laquo;&nbsp;Lancer sa Wi-Fi Zone&nbsp;&raquo;&nbsp;:</p>
 
-    <p style="margin:0 0 24px">
-      <a href="${lien}" style="display:inline-block;background:#126B57;color:#fff;text-decoration:none;padding:13px 22px;border-radius:9px;font-weight:600">Ouvrir mon guide</a>
-    </p>
+  <p><a href="${lien}">${lien}</a></p>
 
-    <p style="margin:0 0 20px;font-size:14px;color:#55655F">Si le bouton ne fonctionne pas, copie cette adresse&nbsp;:<br>
-      <span style="word-break:break-all;color:#126B57">${lien}</span></p>
+  <p>&Agrave; ta premi&egrave;re ouverture, tu choisiras un mot de passe. Note-le&nbsp;: il te servira
+     &agrave; ouvrir le guide sur tes autres appareils. Ton acc&egrave;s fonctionne sur
+     ${appareils} appareils au maximum, ton t&eacute;l&eacute;phone et ton ordinateur par exemple.</p>
 
-    <div style="background:#DCEFE8;border-radius:9px;padding:14px 16px;margin:0 0 20px;font-size:14.5px">
-      <p style="margin:0 0 8px"><b>&Agrave; ta premi&egrave;re ouverture</b>, tu choisiras un mot de passe.
-        Note-le&nbsp;: il te servira &agrave; ouvrir le guide sur tes autres appareils.</p>
-      <p style="margin:0">Ton acc&egrave;s fonctionne sur <b>${appareils} appareils</b> au maximum,
-        ton t&eacute;l&eacute;phone et ton ordinateur par exemple.</p>
-    </div>
+  <p>Cet exemplaire porte ton nom sur chacune de ses pages. Il t'est personnel&nbsp;:
+     merci de ne pas le partager.</p>
 
-    <p style="margin:0 0 20px;font-size:14px;color:#55655F">Cet exemplaire porte ton nom sur chacune de ses pages.
-      Il t'est personnel&nbsp;: ne le partage pas.</p>
+  ${whatsapp
+    ? `<p>Une question&nbsp;? R&eacute;ponds &agrave; ce message, ou &eacute;cris-moi sur WhatsApp&nbsp;:
+       <a href="${echapper(whatsapp)}">${echapper(process.env.EBOOK_SUPPORT_WHATSAPP || '')}</a></p>`
+    : '<p>Une question&nbsp;? R&eacute;ponds simplement &agrave; ce message.</p>'}
 
-    ${whatsapp ? `<p style="margin:0;font-size:14px;color:#55655F">Une question&nbsp;?
-      <a href="${echapper(whatsapp)}" style="color:#126B57">&Eacute;cris &agrave; ${editeur} sur WhatsApp</a>.</p>` : ''}
-  </div>
+  <p>${editeur}${reference ? `<br><span style="color:#888;font-size:13px">R&eacute;f&eacute;rence ${reference}</span>` : ''}</p>
 </body></html>`;
 }
 
@@ -78,20 +78,25 @@ function corpsTexte(licence) {
   const prenom = licence.prenom || licence.nom || '';
   const appareils = licence.max_appareils || 2;
 
+  const editeur = process.env.EBOOK_EDITEUR_NOM || process.env.EBOOK_SUPPORT_NOM || 'NET ZONE';
+  const whatsapp = process.env.EBOOK_SUPPORT_WHATSAPP || '';
+
   return `Bonjour ${prenom},
 
-Merci pour ton achat. Voici ton acces personnel au guide « Lancer sa Wi-Fi Zone » :
+Voici ton accès personnel au guide « Lancer sa Wi-Fi Zone » :
 
 ${licence.lien}
 
-A ta premiere ouverture, tu choisiras un mot de passe. Note-le : il te servira
-a ouvrir le guide sur tes autres appareils.
-
-Ton acces fonctionne sur ${appareils} appareils au maximum, ton telephone et ton
-ordinateur par exemple.
+À ta première ouverture, tu choisiras un mot de passe. Note-le : il te servira
+à ouvrir le guide sur tes autres appareils. Ton accès fonctionne sur
+${appareils} appareils au maximum, ton téléphone et ton ordinateur par exemple.
 
 Cet exemplaire porte ton nom sur chacune de ses pages. Il t'est personnel :
-ne le partage pas.`;
+merci de ne pas le partager.
+
+Une question ? Réponds à ce message${whatsapp ? ', ou écris-moi sur WhatsApp au ' + whatsapp : ''}.
+
+${editeur}${licence.reference ? '\nRéférence ' + licence.reference : ''}`;
 }
 
 /** Note dans la licence ce qui est parti, ou pourquoi rien n'est parti. */
@@ -171,9 +176,12 @@ async function envoyerLien(licence) {
       body: JSON.stringify({
         from: expediteur,
         to: [licence.email],
-        subject: 'Ton acces au guide « Lancer sa Wi-Fi Zone »',
+        subject: 'Ton accès au guide' + (licence.reference ? ' (' + licence.reference + ')' : ''),
         html: corpsHtml(licence),
-        text: corpsTexte(licence)
+        text: corpsTexte(licence),
+        // Une reponse de l'acheteur atterrit chez l'editeur, et non dans le
+        // vide. Gmail tient compte des echanges reels entre deux adresses.
+        ...(process.env.EBOOK_EMAIL_REPONSE ? { reply_to: process.env.EBOOK_EMAIL_REPONSE } : {})
       })
     });
 
